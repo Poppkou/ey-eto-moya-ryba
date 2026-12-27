@@ -1,4 +1,7 @@
-/* Боты «Эй! Это моя рыба!» — альфа-бета с итеративным углублением. */
+/* Боты «Эй! Это моя рыба!»
+ * 2 игрока — альфа-бета с итеративным углублением.
+ * 3–4 игрока — «max^n»: каждый бот максимизирует собственный улов.
+ */
 (function (global) {
   'use strict';
 
@@ -48,6 +51,10 @@
     }
   };
 
+  let nodes = 0;
+  let timedOut = false;
+  let deadline = 0;
+
   function finalDiff(state, player) {
     const opp = 1 - player;
     const fish = state.scores[player] - state.scores[opp];
@@ -96,9 +103,7 @@
     return secured * 100 + (my.fish - his.fish) * 32 + (my.moves - his.moves) * 2;
   }
 
-  let nodes = 0;
-  let timedOut = false;
-  let deadline = 0;
+  /* ---------- 2 игрока ---------- */
 
   function alphaBeta(state, depth, alpha, beta) {
     nodes++;
@@ -132,20 +137,7 @@
     return best;
   }
 
-  function chooseRandom(moves) {
-    return moves[Math.floor(Math.random() * moves.length)];
-  }
-
-  function chooseMove(state, levelId) {
-    const level = LEVELS[levelId] || LEVELS.hunter;
-    const moves = Engine.legalMovesFor(state, state.turn);
-    if (!moves.length) return null;
-    if (moves.length === 1) return moves[0];
-
-    if (level.noise > 0 && Math.random() < level.noise) {
-      return chooseRandom(moves);
-    }
-
+  function chooseTwoPlayer(state, level, moves) {
     moves.sort(function (a, b) { return b.gain - a.gain; });
     let bestMove = moves[0];
     let ordered = moves.slice();
@@ -191,7 +183,6 @@
       }
       if (timedOut || !localBest) break;
       bestMove = localBest;
-      // На следующей глубине первым проверяем лучший ход.
       ordered.sort(function (a, b) {
         if (a === bestMove) return -1;
         if (b === bestMove) return 1;
@@ -200,6 +191,133 @@
     }
     return bestMove;
   }
+
+  /* ---------- 3–4 игрока: max^n ---------- */
+
+  function utilities(state) {
+    const n = state.numPlayers;
+    const out = new Array(n);
+    for (let p = 0; p < n; p++) {
+      if (state.phase === 'over') {
+        out[p] = state.scores[p] * 100 + state.tilesWon[p];
+      } else {
+        const acc = accessStats(state, p);
+        out[p] = Engine.securedFish(state, p) * 100 + acc.fish * 28 + acc.moves * 2;
+      }
+    }
+    return out;
+  }
+
+  function mpSearch(state, depth) {
+    nodes++;
+    if ((nodes & 31) === 0 && now() > deadline) {
+      timedOut = true;
+      return null;
+    }
+    if (state.phase === 'over') return utilities(state);
+    if (depth <= 0) return utilities(state);
+
+    const me = state.turn;
+    const moves = Engine.legalMovesFor(state, me);
+    if (!moves.length) return utilities(state);
+    moves.sort(function (a, b) { return b.gain - a.gain; });
+
+    let best = null;
+    for (let i = 0; i < moves.length; i++) {
+      const child = Engine.cloneState(state);
+      Engine.applyMove(child, moves[i].penguinId, moves[i].to);
+      const vec = mpSearch(child, depth - 1);
+      if (timedOut || !vec) return best;
+      if (!best || vec[me] > best[me]) best = vec;
+    }
+    return best;
+  }
+
+  function chooseMultiPlayer(state, level, moves) {
+    moves.sort(function (a, b) { return b.gain - a.gain; });
+    let bestMove = moves[0];
+    let ordered = moves.slice();
+
+    const n = state.numPlayers;
+    let maxDepth = level.id === 'master' ? 4 : (level.id === 'hunter' ? 2 : 1);
+    const budget = level.time * (n === 4 ? 1.1 : 1);
+
+    nodes = 0;
+    timedOut = false;
+    deadline = now() + budget;
+
+    for (let depth = 1; depth <= maxDepth; depth++) {
+      let bestValue = -Infinity;
+      let localBest = null;
+      for (let i = 0; i < ordered.length; i++) {
+        const m = ordered[i];
+        const child = Engine.cloneState(state);
+        Engine.applyMove(child, m.penguinId, m.to);
+        const vec = mpSearch(child, depth - 1);
+        if (timedOut || !vec) break;
+        const value = vec[state.turn];
+        if (value > bestValue) {
+          bestValue = value;
+          localBest = m;
+        }
+        if (now() > deadline) {
+          timedOut = true;
+          break;
+        }
+      }
+      if (timedOut || !localBest) break;
+      bestMove = localBest;
+      ordered.sort(function (a, b) {
+        if (a === bestMove) return -1;
+        if (b === bestMove) return 1;
+        return b.gain - a.gain;
+      });
+    }
+
+    if (level.id === 'master' && Engine.remainingTiles(state) <= 18 && !timedOut) {
+      // В эндшпиле пробуем ещё один уровень глубины.
+      maxDepth = 5;
+      timedOut = false;
+      deadline = now() + 1100;
+      let localBest = bestMove;
+      let bestValue = -Infinity;
+      for (let i = 0; i < ordered.length; i++) {
+        const m = ordered[i];
+        const child = Engine.cloneState(state);
+        Engine.applyMove(child, m.penguinId, m.to);
+        const vec = mpSearch(child, maxDepth - 1);
+        if (timedOut || !vec) break;
+        if (vec[state.turn] > bestValue) {
+          bestValue = vec[state.turn];
+          localBest = m;
+        }
+      }
+      if (!timedOut) bestMove = localBest;
+    }
+    return bestMove;
+  }
+
+  /* ---------- общий выбор ---------- */
+
+  function chooseRandom(moves) {
+    return moves[Math.floor(Math.random() * moves.length)];
+  }
+
+  function chooseMove(state, levelId) {
+    const level = LEVELS[levelId] || LEVELS.hunter;
+    const moves = Engine.legalMovesFor(state, state.turn);
+    if (!moves.length) return null;
+    if (moves.length === 1) return moves[0];
+
+    if (level.noise > 0 && Math.random() < level.noise) {
+      return chooseRandom(moves);
+    }
+
+    if (state.numPlayers === 2) return chooseTwoPlayer(state, level, moves);
+    return chooseMultiPlayer(state, level, moves);
+  }
+
+  /* ---------- расстановка ---------- */
 
   function placementScore(state, cell) {
     const seen = new Set();

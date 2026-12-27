@@ -3,13 +3,14 @@
  * Ход: по одной из 6 линий гексагональной сетки, на любое расстояние,
  * нельзя проходить через дыры и пингвинов. Льдина, с которой ушёл
  * пингвин, уходит в улов игрока.
+ *
+ * 2 игрока — 4 пингвина, 3 — 3, 4 — 2 (как в настольной игре).
  */
 (function (global) {
   'use strict';
 
   const ROWS = 8;
-  const NUM_PLAYERS = 2;
-  const PENGUINS_PER_PLAYER = 4;
+  const PENGUINS_BY_PLAYERS = { 2: 4, 3: 3, 4: 2 };
 
   // Шаги в «двойных» координатах: x = c2 / 2, y = r * sqrt(3)/2.
   const DIRS = [
@@ -35,6 +36,15 @@
     return r + ':' + c2;
   }
 
+  function clampPlayers(n) {
+    n = Math.round(Number(n) || 2);
+    return Math.max(2, Math.min(4, n));
+  }
+
+  function penguinsFor(n) {
+    return PENGUINS_BY_PLAYERS[clampPlayers(n)] || 2;
+  }
+
   function shuffle(list, rng) {
     for (let i = list.length - 1; i > 0; i--) {
       const j = Math.floor(rng() * (i + 1));
@@ -53,9 +63,17 @@
     return deck;
   }
 
+  function emptyArray(n) {
+    const out = [];
+    for (let i = 0; i < n; i++) out.push(0);
+    return out;
+  }
+
   function createGame(options) {
     options = options || {};
     const rng = options.rng || Math.random;
+    const numPlayers = clampPlayers(options.numPlayers);
+    const perPlayer = penguinsFor(numPlayers);
     const deck = shuffle(buildDeck(), rng);
     const tiles = {};
     let n = 0;
@@ -65,26 +83,29 @@
         tiles[key(r, c2)] = { r: r, c2: c2, fish: deck[n++] };
       }
     }
-    const state = {
+    return {
       tiles: tiles,
       penguins: [],
-      scores: [0, 0],
-      tilesWon: [0, 0],
+      scores: emptyArray(numPlayers),
+      tilesWon: emptyArray(numPlayers),
       turn: 0,
       starter: 0,
       phase: 'place', // place -> move -> over
-      placementsLeft: [PENGUINS_PER_PLAYER, PENGUINS_PER_PLAYER],
-      played: [PENGUINS_PER_PLAYER, PENGUINS_PER_PLAYER],
-      eliminated: [false, false],
-      numPlayers: NUM_PLAYERS,
+      placementsLeft: emptyArray(numPlayers).map(function () { return perPlayer; }),
+      played: emptyArray(numPlayers).map(function () { return perPlayer; }),
+      eliminated: emptyArray(numPlayers).map(function () { return false; }),
+      numPlayers: numPlayers,
+      penguinsPerPlayer: perPlayer,
       nextPenguinId: 1,
       winner: null,
+      winners: [],
       lastEvent: null
     };
-    return state;
   }
 
   function createCustom(layout) {
+    const numPlayers = clampPlayers(layout.numPlayers || 2);
+    const perPlayer = penguinsFor(numPlayers);
     const tiles = {};
     (layout.tiles || []).forEach(function (t) {
       tiles[key(t.r, t.c2)] = { r: t.r, c2: t.c2, fish: t.fish };
@@ -92,20 +113,25 @@
     const penguins = (layout.penguins || []).map(function (p, i) {
       return { id: i + 1, player: p.player, r: p.r, c2: p.c2 };
     });
+    const placements = layout.placementsLeft || emptyArray(numPlayers);
     return {
       tiles: tiles,
       penguins: penguins,
-      scores: [0, 0],
-      tilesWon: [0, 0],
+      scores: emptyArray(numPlayers),
+      tilesWon: emptyArray(numPlayers),
       turn: layout.turn || 0,
       starter: layout.turn || 0,
       phase: layout.phase || 'move',
-      placementsLeft: (layout.placementsLeft || [0, 0]).slice(),
-      played: [PENGUINS_PER_PLAYER, PENGUINS_PER_PLAYER],
-      eliminated: [false, false],
-      numPlayers: NUM_PLAYERS,
+      placementsLeft: placements.slice(0, numPlayers),
+      played: emptyArray(numPlayers).map(function () { return perPlayer; }),
+      eliminated: emptyArray(numPlayers).map(function (_, i) {
+        return layout.eliminated ? !!layout.eliminated[i] : false;
+      }),
+      numPlayers: numPlayers,
+      penguinsPerPlayer: perPlayer,
       nextPenguinId: penguins.length + 1,
       winner: null,
+      winners: [],
       lastEvent: null
     };
   }
@@ -203,6 +229,7 @@
     };
     state.penguins.push(pen);
     state.placementsLeft[player]--;
+    state.played[player] = state.played[player];
     state.lastEvent = { type: 'place', penguin: pen };
 
     let next = null;
@@ -281,13 +308,11 @@
   }
 
   function advanceTurn(state, mover, event) {
-    const eliminatedNow = [];
     for (let i = 1; i <= state.numPlayers; i++) {
       const q = (mover + i) % state.numPlayers;
       if (!hasPenguins(state, q)) continue;
       if (legalMovesFor(state, q).length === 0) {
         eliminate(state, q, event);
-        eliminatedNow.push(q);
       } else {
         state.turn = q;
         if (event) event.nextTurn = q;
@@ -298,17 +323,29 @@
   }
 
   function finishGame(state) {
-    state.phase = 'over';
-    let winner = null;
-    if (state.scores[0] > state.scores[1]) winner = 0;
-    else if (state.scores[1] > state.scores[0]) winner = 1;
-    else if (state.tilesWon[0] > state.tilesWon[1]) winner = 0;
-    else if (state.tilesWon[1] > state.tilesWon[0]) winner = 1;
-    state.winner = winner; // null — ничья
-    // Безопасность: если на поле чудом остались пингвины, забираем их льдины.
+    // Безопасность: если на поле остались пингвины, забираем их льдины.
     for (let p = 0; p < state.numPlayers; p++) {
       if (hasPenguins(state, p)) eliminate(state, p, state.lastEvent);
     }
+    state.phase = 'over';
+
+    let bestFish = -Infinity;
+    for (let p = 0; p < state.numPlayers; p++) {
+      if (state.scores[p] > bestFish) bestFish = state.scores[p];
+    }
+    const fishLeaders = [];
+    for (let p = 0; p < state.numPlayers; p++) {
+      if (state.scores[p] === bestFish) fishLeaders.push(p);
+    }
+    let bestTiles = -1;
+    fishLeaders.forEach(function (p) {
+      if (state.tilesWon[p] > bestTiles) bestTiles = state.tilesWon[p];
+    });
+    const winners = fishLeaders.filter(function (p) {
+      return state.tilesWon[p] === bestTiles;
+    });
+    state.winners = winners;
+    state.winner = winners.length === 1 ? winners[0] : null;
   }
 
   function cloneState(state) {
@@ -330,8 +367,10 @@
       played: state.played.slice(),
       eliminated: state.eliminated.slice(),
       numPlayers: state.numPlayers,
+      penguinsPerPlayer: state.penguinsPerPlayer,
       nextPenguinId: state.nextPenguinId,
       winner: state.winner,
+      winners: state.winners.slice(),
       lastEvent: null
     };
   }
@@ -354,9 +393,10 @@
 
   const Engine = {
     ROWS,
-    NUM_PLAYERS,
-    PENGUINS_PER_PLAYER,
     DIRS,
+    PENGUINS_BY_PLAYERS,
+    penguinsFor,
+    clampPlayers,
     rowLen,
     isValidCell,
     key,

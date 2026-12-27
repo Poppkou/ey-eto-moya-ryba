@@ -73,6 +73,39 @@
           <div class="level-cards" id="levelCards"></div>
         </div>
 
+        <div class="party-section">
+          <div class="section-head">
+            <h2>Своя компания</h2>
+            <p>2–4 игрока за одним устройством. Любое место можно отдать боту — и выбрать скин.</p>
+          </div>
+          <div class="party-cards">
+            <button class="party-card" data-count="2" type="button">
+              <span class="party-num">2</span>
+              <span class="party-body">
+                <span class="party-title">игрока</span>
+                <span class="party-sub">4 пингвина каждому</span>
+              </span>
+              <span class="party-pips"><i></i><i></i></span>
+            </button>
+            <button class="party-card" data-count="3" type="button">
+              <span class="party-num">3</span>
+              <span class="party-body">
+                <span class="party-title">игрока</span>
+                <span class="party-sub">3 пингвина каждому</span>
+              </span>
+              <span class="party-pips"><i></i><i></i><i></i></span>
+            </button>
+            <button class="party-card" data-count="4" type="button">
+              <span class="party-num">4</span>
+              <span class="party-body">
+                <span class="party-title">игрока</span>
+                <span class="party-sub">2 пингвина каждому</span>
+              </span>
+              <span class="party-pips"><i></i><i></i><i></i><i></i></span>
+            </button>
+          </div>
+        </div>
+
         <footer class="menu-foot">
           <span>По мотивам настольной игры Günter Cornett &amp; Alvydas Jakeliunas</span>
           <span class="foot-note">60 льдин · 100 рыб · 8 пингвинов</span>
@@ -84,44 +117,7 @@
     <section id="gameScreen" class="screen">
       <div class="game-layout">
         <aside class="side">
-          <div class="players">
-            <div class="player-card" id="card0" data-player="0">
-              <div class="pc-head">
-                <div class="pc-avatar" data-avatar="human"></div>
-                <div class="pc-who">
-                  <span class="pc-name">Вы</span>
-                  <span class="pc-state" id="state0">расставляет</span>
-                </div>
-                <div class="pc-badge" id="badge0"></div>
-              </div>
-              <div class="pc-score">
-                <span class="fish-count" id="fish0">0</span>
-                <span class="fish-label">рыбы</span>
-              </div>
-              <div class="pc-under">
-                <span id="tiles0">0 льдин</span>
-                <span class="pc-dot" aria-hidden="true"></span>
-              </div>
-            </div>
-            <div class="player-card" id="card1" data-player="1">
-              <div class="pc-head">
-                <div class="pc-avatar" data-avatar="bot"></div>
-                <div class="pc-who">
-                  <span class="pc-name" id="botName">Соперник</span>
-                  <span class="pc-state" id="state1">расставляет</span>
-                </div>
-                <div class="pc-badge" id="badge1"></div>
-              </div>
-              <div class="pc-score">
-                <span class="fish-count" id="fish1">0</span>
-                <span class="fish-label">рыбы</span>
-              </div>
-              <div class="pc-under">
-                <span id="tiles1">0 льдин</span>
-                <span class="pc-dot" aria-hidden="true"></span>
-              </div>
-            </div>
-          </div>
+          <div class="players" id="players"></div>
           <div class="side-tip" id="sideTip">
             <div class="side-tip-head">Совет</div>
             <p id="tipText">Льдина под вашим пингвином тоже уйдёт в ваш улов — даже если он застрял.</p>
@@ -168,6 +164,37 @@
     </section>
   </main>
 
+  <!-- НАСТРОЙКА КОМПАНИИ -->
+  <div id="setupModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="setupTitle">
+    <div class="modal-card setup-card">
+      <button class="modal-close" id="setupClose" type="button" aria-label="Закрыть">
+        <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6l-12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+      <div class="rules-head setup-head">
+        <div class="rules-kicker">Своя партия</div>
+        <h2 id="setupTitle">Соберите компанию</h2>
+        <p>2–4 игрока за одним устройством. Любое место можно отдать боту и выбрать скины поля и пингвинов.</p>
+      </div>
+      <div class="setup-top">
+        <div class="setup-counts" id="setupCounts">
+          <button type="button" data-count="2">2 <span>игрока</span></button>
+          <button type="button" data-count="3">3 <span>игрока</span></button>
+          <button type="button" data-count="4">4 <span>игрока</span></button>
+        </div>
+        <label class="setup-field" for="setupBoardSkin">
+          <span>Скин поля</span>
+          <select id="setupBoardSkin"></select>
+        </label>
+        <span class="skin-hex" id="setupBoardPreview" aria-hidden="true"></span>
+      </div>
+      <div class="setup-seats" id="setupSeats"></div>
+      <p class="setup-note" id="setupNote"></p>
+      <div class="setup-foot">
+        <button id="setupStart" class="btn primary big" type="button">Начать партию</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ПРАВИЛА -->
   <div id="rulesModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="rulesTitle">
     <div class="modal-card rules-card">
@@ -181,14 +208,14 @@
       </div>
       <div class="rules-grid">
         <article class="rule">
-          <div class="rule-art art-floe"><span class="mini-floe"><svg class="mini-fish" viewBox="0 0 32 20"><path d="M4 10C8 4 20 4 26 7l4 3-4 3c-6 3-18 3-22-3Z" fill="#ffb45f"/><path d="M4 10 0 6l-3 6 3 5z" fill="#ff8b48"/><circle cx="10" cy="9" r="1.5" fill="#0d2334"/></svg></span><span class="mini-floe"><svg class="mini-fish" viewBox="0 0 32 20"><path d="M4 10C8 4 20 4 26 7l4 3-4 3c-6 3-18 3-22-3Z" fill="#ffb45f"/><path d="M4 10 0 6l-3 6 3 5z" fill="#ff8b48"/><circle cx="10" cy="9" r="1.5" fill="#0d2334"/></svg><svg class="mini-fish" viewBox="0 0 32 20"><path d="M4 10C8 4 20 4 26 7l4 3-4 3c-6 3-18 3-22-3Z" fill="#ffb45f"/><path d="M4 10 0 6l-3 6 3 5z" fill="#ff8b48"/><circle cx="10" cy="9" r="1.5" fill="#0d2334"/></svg></span><span class="mini-floe"><svg class="mini-fish" viewBox="0 0 32 20"><path d="M4 10C8 4 20 4 26 7l4 3-4 3c-6 3-18 3-22-3Z" fill="#ffb45f"/><path d="M4 10 0 6l-3 6 3 5z" fill="#ff8b48"/><circle cx="10" cy="9" r="1.5" fill="#0d2334"/></svg><svg class="mini-fish" viewBox="0 0 32 20"><path d="M4 10C8 4 20 4 26 7l4 3-4 3c-6 3-18 3-22-3Z" fill="#ffb45f"/><path d="M4 10 0 6l-3 6 3 5z" fill="#ff8b48"/><circle cx="10" cy="9" r="1.5" fill="#0d2334"/></svg><svg class="mini-fish" viewBox="0 0 32 20"><path d="M4 10C8 4 20 4 26 7l4 3-4 3c-6 3-18 3-22-3Z" fill="#ffb45f"/><path d="M4 10 0 6l-3 6 3 5z" fill="#ff8b48"/><circle cx="10" cy="9" r="1.5" fill="#0d2334"/></svg></span></div>
+          <div class="rule-art art-floe"><span class="mini-floe" data-fish="1"></span><span class="mini-floe" data-fish="2"></span><span class="mini-floe" data-fish="3"></span></div>
           <h3>Льдины и рыба</h3>
-          <p>Поле — 60 льдин. На каждой от одной до трёх рыб. Чем больше рыб на льдине, тем она вкуснее.</p>
+          <p>Поле — 60 льдин. На каждой от одной до трёх рыб. <b>Золотая</b> рыба — одна, <b>синяя</b> — две, <b>фиолетовая</b> — три.</p>
         </article>
         <article class="rule">
           <div class="rule-art art-place"><span class="mini-peng"></span><span class="mini-peng"></span><span class="mini-floe dim"></span></div>
           <h3>Расстановка</h3>
-          <p>Каждый игрок ставит четырёх пингвинов на свободные льдины с одной рыбой. Первым ходит самый юный — у нас это вы.</p>
+          <p>Играют 2–4 человека. При двух игроках — по 4 пингвина, при трёх — по 3, при четырёх — по 2. Все выходят на льдины с одной рыбой. Любое место может занимать бот.</p>
         </article>
         <article class="rule">
           <div class="rule-art art-move"><span class="mini-floe has-peng"><span class="mini-peng"></span></span><span class="arrow-row"><i></i><i></i><i></i></span><span class="mini-floe dim"></span></div>
@@ -226,13 +253,10 @@
         <h2 id="resultTitle">Победа!</h2>
         <p id="resultSub">Вы собрали больше рыбы.</p>
       </div>
-      <div class="result-score">
-        <div class="rs-row rs-you"><span>Вы</span><strong id="rsYouFish">0</strong><span class="rs-unit" id="rsYouUnit">рыбы</span><small id="rsYouTiles">0 льдин</small></div>
-        <div class="rs-row rs-bot"><span id="rsBotName">Соперник</span><strong id="rsBotFish">0</strong><span class="rs-unit" id="rsBotUnit">рыбы</span><small id="rsBotTiles">0 льдин</small></div>
-      </div>
+      <div class="result-score" id="resultScores"></div>
       <div class="result-actions">
         <button id="againBtn" class="btn primary" type="button">Ещё партия</button>
-        <button id="levelsBtn" class="btn ghost" type="button">Выбрать соперника</button>
+        <button id="levelsBtn" class="btn ghost" type="button">В меню</button>
         <button id="resultClose" class="btn tiny ghost" type="button">Закрыть</button>
       </div>
     </div>
