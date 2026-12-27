@@ -604,6 +604,7 @@
 
     collectBurst(key, fish) {
       const pos = this.fxCenter(key);
+      if (!pos || !this.effects) return;
       const color = fish >= 3 ? 'rgba(205,155,255,.95)' : fish === 2 ? 'rgba(118,190,255,.95)' : 'rgba(255,207,126,.95)';
       this.fxParticles(pos, {
         count: 14 + fish * 4,
