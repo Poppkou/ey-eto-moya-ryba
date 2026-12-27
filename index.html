@@ -56,12 +56,33 @@
             <div class="hero-stats" id="heroStats"></div>
           </div>
           <div class="hero-art" aria-hidden="true">
+            <div class="hero-bergs">
+              <span class="berg b1"></span>
+              <span class="berg b2"></span>
+              <span class="berg b3"></span>
+            </div>
+            <div class="hero-reflection"></div>
             <div class="ice-shelf"></div>
             <div class="hero-penguin p-human"></div>
             <div class="hero-penguin p-bot small"></div>
             <div class="hero-fish f1"></div>
             <div class="hero-fish f2"></div>
             <div class="hero-fish f3"></div>
+            <div class="hero-lantern">
+              <span class="lantern-glow"></span>
+              <svg viewBox="0 0 70 150" aria-hidden="true">
+                <path d="M36 146V33c0-7 5-11 11-11h3" stroke="#6f7f88" stroke-width="2.4" fill="none"/>
+                <path d="M48 22v10" stroke="#c7a05f" stroke-width="2" fill="none"/>
+                <rect x="35" y="32" width="26" height="42" rx="5" fill="rgba(255,207,122,.15)" stroke="#c7a05f" stroke-width="1.4"/>
+                <path d="M39 38h18v30h-18z" fill="rgba(255,202,112,.35)" stroke="#e6bd7d" stroke-width="1"/>
+                <circle cx="48" cy="53" r="6" fill="#ffe4b0" opacity=".9"/>
+                <path d="M41 32l7-7 7 7" fill="#d6b071" stroke="#c7a05f" stroke-width="1.2"/>
+                <path d="M33 34h30" stroke="#b98e4e" stroke-width="2" />
+                <path d="M33 71h30" stroke="#b98e4e" stroke-width="2" />
+                <path d="M20 146h34" stroke="#40525d" stroke-width="2" opacity=".6"/>
+              </svg>
+            </div>
+            <div class="hero-stamp">ПОЛЯРНАЯ ЭКСПЕДИЦИЯ · 2026</div>
           </div>
         </div>
 
@@ -129,6 +150,7 @@
         </aside>
         <div class="board-area">
           <div class="board-wrap" id="boardWrap">
+            <div class="board-fx" id="boardFx" aria-hidden="true"></div>
             <div class="board" id="board"></div>
           </div>
           <div class="toast-zone" id="toastZone"></div>

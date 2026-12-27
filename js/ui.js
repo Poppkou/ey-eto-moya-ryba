@@ -247,6 +247,35 @@
     );
   }
 
+  function haloCompass() {
+    const center = 100;
+    const parts = [];
+    parts.push('<circle cx="100" cy="100" r="97" fill="none" stroke="rgba(206,232,247,.22)" stroke-width="1"/>');
+    parts.push('<circle cx="100" cy="100" r="80" fill="none" stroke="rgba(206,232,247,.1)" stroke-width="1" stroke-dasharray="1 7"/>');
+    for (let deg = 0; deg < 360; deg += 6) {
+      const major = deg % 90 === 0;
+      const r1 = major ? 78 : 88.5;
+      const r2 = major ? 97 : 95;
+      const a = (deg - 90) * Math.PI / 180;
+      const x1 = (center + Math.cos(a) * r1).toFixed(2);
+      const y1 = (center + Math.sin(a) * r1).toFixed(2);
+      const x2 = (center + Math.cos(a) * r2).toFixed(2);
+      const y2 = (center + Math.sin(a) * r2).toFixed(2);
+      parts.push(
+        '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 +
+        '" stroke="rgba(214,238,251,' + (major ? '.5' : '.28') +
+        ')" stroke-width="' + (major ? '1.1' : '.7') + '"/>'
+      );
+    }
+    for (let i = 0; i < 4; i++) {
+      const a = (i * 90 - 90) * Math.PI / 180;
+      const x = (center + Math.cos(a) * 99.4).toFixed(2);
+      const y = (center + Math.sin(a) * 99.4).toFixed(2);
+      parts.push('<circle cx="' + x + '" cy="' + y + '" r="1.7" fill="rgba(214,238,251,.32)"/>');
+    }
+    return '<svg viewBox="0 0 200 200" aria-hidden="true">' + parts.join('') + '</svg>';
+  }
+
   function crackLayer(t) {
     const seed = (t.r * 7 + t.c2 * 11) % 5;
     const paths = [
@@ -293,6 +322,8 @@
       this.penData = new Map();
       this.colors = this.options.colors || { 0: HUMAN_COLOR, 1: LEVEL_COLOR.hunter };
       this.skins = this.options.skins || {};
+      this.halo = this.options.halo !== false;
+      this.effects = null;
       this.w = 50;
       this.rh = 43.3;
       this.ready = false;
@@ -305,6 +336,21 @@
       this.pens.clear();
       this.penData.clear();
       this.state = state;
+      if (this.halo) {
+        const halo = document.createElement('div');
+        halo.className = 'board-halo';
+        halo.setAttribute('aria-hidden', 'true');
+        halo.innerHTML =
+          '<div class="halo-ring">' + haloCompass() + '</div>' +
+          '<span class="halo-label n">С</span>' +
+          '<span class="halo-label e">В</span>' +
+          '<span class="halo-label s">Ю</span>' +
+          '<span class="halo-label w">З</span>';
+        this.el.appendChild(halo);
+      }
+      this.effects = document.createElement('div');
+      this.effects.className = 'fx-layer';
+      this.el.appendChild(this.effects);
       const keys = Object.keys(state.tiles);
       keys.sort(function (a, b) {
         const pa = a.split(':').map(Number);
@@ -502,6 +548,119 @@
       setTimeout(function () { node.remove(); }, 900);
     }
 
+    fxCenter(key) {
+      const el = this.tiles.get(key);
+      if (!el) return null;
+      return {
+        x: parseFloat(el.style.left) + this.w / 2,
+        y: parseFloat(el.style.top) + this.w * .57735
+      };
+    }
+
+    fxParticles(pos, options) {
+      if (!this.effects || !pos) return;
+      options = options || {};
+      const count = options.count || 10;
+      const spread = options.spread || this.w * .4;
+      const size = options.size || 3.2;
+      const color = options.color || 'rgba(230,247,255,.9)';
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const dist = spread * (.3 + Math.random() * .8);
+        const dot = document.createElement('span');
+        dot.className = 'fx-dot' + (options.ring && i < 1 ? ' fx-ring' : '');
+        dot.style.left = pos.x + 'px';
+        dot.style.top = pos.y + 'px';
+        dot.style.setProperty('--dx', (Math.cos(angle) * dist).toFixed(1) + 'px');
+        dot.style.setProperty('--dy', (Math.sin(angle) * dist - (options.up ? this.w * .18 : 0)).toFixed(1) + 'px');
+        dot.style.setProperty('--c', color);
+        dot.style.setProperty('--sz', (size * (.5 + Math.random() * .8)).toFixed(1) + 'px');
+        dot.style.animationDelay = (i * 11) + 'ms';
+        this.effects.appendChild(dot);
+        setTimeout(function () { dot.remove(); }, 1050);
+      }
+    }
+
+    snowPuff(key, big) {
+      const pos = this.fxCenter(key);
+      this.fxParticles(pos, {
+        count: big ? 15 : 9,
+        color: 'rgba(94, 162, 214, .95)',
+        spread: this.w * (big ? .7 : .42),
+        size: this.w * (big ? .13 : .09),
+        up: true
+      });
+    }
+
+    landPuff(key) {
+      const pos = this.fxCenter(key);
+      this.fxParticles(pos, {
+        count: 8,
+        color: 'rgba(78, 144, 200, .85)',
+        spread: this.w * .32,
+        size: this.w * .075
+      });
+    }
+
+    collectBurst(key, fish) {
+      const pos = this.fxCenter(key);
+      const color = fish >= 3 ? 'rgba(205,155,255,.95)' : fish === 2 ? 'rgba(118,190,255,.95)' : 'rgba(255,207,126,.95)';
+      this.fxParticles(pos, {
+        count: 14 + fish * 4,
+        color,
+        spread: this.w * .44,
+        size: this.w * .038,
+        ring: true,
+        up: true
+      });
+      for (let i = 0; i < fish + 1; i++) {
+        const mote = document.createElement('span');
+        mote.className = 'fx-fish';
+        mote.innerHTML = fishSVG(fish);
+        mote.style.left = (pos.x + (Math.random() * 2 - 1) * this.w * .3) + 'px';
+        mote.style.top = (pos.y - this.w * .1) + 'px';
+        mote.style.width = (this.w * .2).toFixed(1) + 'px';
+        mote.style.animationDelay = (i * 70) + 'ms';
+        this.effects.appendChild(mote);
+        setTimeout(function () { mote.remove(); }, 1300);
+      }
+    }
+
+    trail(fromKey, toKey) {
+      const from = this.fxCenter(fromKey);
+      const to = this.fxCenter(toKey);
+      if (!from || !to || !this.effects) return;
+      const dx = to.x - from.x;
+      const dy = to.y - from.y;
+      const len = Math.hypot(dx, dy);
+      const line = document.createElement('span');
+      line.className = 'fx-trail';
+      line.style.left = from.x + 'px';
+      line.style.top = from.y + 'px';
+      line.style.width = len + 'px';
+      line.style.transform = 'rotate(' + Math.atan2(dy, dx) + 'rad)';
+      this.effects.appendChild(line);
+      setTimeout(function () { line.remove(); }, 820);
+    }
+
+    celebrate() {
+      if (!this.effects) return;
+      const fishColors = [1, 2, 3];
+      for (let i = 0; i < 14; i++) {
+        const mote = document.createElement('span');
+        mote.className = 'fx-celebrate';
+        mote.innerHTML = fishSVG(fishColors[i % 3]);
+        mote.style.left = (Math.random() * 82 + 9) + '%';
+        mote.style.top = '108%';
+        mote.style.width = (this.w * .5).toFixed(1) + 'px';
+        mote.style.animationDelay = (Math.random() * 900) + 'ms';
+        mote.style.setProperty('--drift', (Math.random() * 160 - 80).toFixed(0) + 'px');
+        mote.style.setProperty('--spin', (Math.random() * 20 - 10).toFixed(0) + 'deg');
+        this.effects.appendChild(mote);
+        setTimeout(function () { mote.remove(); }, 4300);
+      }
+    }
+
     setPenguinPos(id, r, c2) {
       const el = this.pens.get(id);
       if (!el) return;
@@ -655,6 +814,30 @@
     target.style.setProperty('--hole-c', skin.holeC);
   }
 
+  function renderBoardFx(skinId) {
+    const layer = $('boardFx');
+    if (!layer) return;
+    layer.innerHTML = '';
+    const wrap = $('boardWrap');
+    const height = wrap ? wrap.clientHeight : 640;
+    const cls = skinId === 'night' ? 'fx-night' : skinId === 'lagoon' ? 'fx-lagoon' : skinId === 'sunset' ? 'fx-sunset' : 'fx-arctic';
+    const count = 16;
+    for (let i = 0; i < count; i++) {
+      const dot = document.createElement('span');
+      dot.className = 'fx-skin ' + cls;
+      dot.style.left = (Math.random() * 100).toFixed(2) + '%';
+      dot.style.top = (Math.random() * 100).toFixed(2) + '%';
+      dot.style.setProperty('--fall', (height * .95 + 60).toFixed(0) + 'px');
+      dot.style.setProperty('--drift', (Math.random() * 96 - 48).toFixed(0) + 'px');
+      dot.style.animationDuration = (skinId === 'night'
+        ? (4 + Math.random() * 6).toFixed(1)
+        : (12 + Math.random() * 16).toFixed(1)) + 's';
+      dot.style.animationDelay = (-Math.random() * 20).toFixed(1) + 's';
+      dot.style.opacity = (skinId === 'night' ? .3 + Math.random() * .5 : .18 + Math.random() * .35).toFixed(2);
+      layer.appendChild(dot);
+    }
+  }
+
   function skinName(id) {
     const skin = SKINS.find(function (s) { return s.id === id; });
     return skin ? skin.name : SKINS[0].name;
@@ -781,10 +964,11 @@
 
   function openRules() {
     $('rulesModal').classList.add('open');
-    Sound.tap();
+    Sound.swoosh(true);
   }
 
   function closeRules() {
+    if ($('rulesModal').classList.contains('open')) Sound.swoosh(false);
     $('rulesModal').classList.remove('open');
   }
 
@@ -794,6 +978,7 @@
 
   function closeSetup() {
     const modal = $('setupModal');
+    if (modal && modal.classList.contains('open')) Sound.swoosh(false);
     if (modal) modal.classList.remove('open');
   }
 
@@ -826,7 +1011,7 @@
     updateSetupPreview();
     renderSetupRows();
     $('setupModal').classList.add('open');
-    Sound.tap();
+    Sound.swoosh(true);
   }
 
   function updateSetupPreview() {
@@ -1151,6 +1336,18 @@
     return n + ' ' + fishAcc(n);
   }
 
+  function panFor(r, c2) {
+    return Math.max(-.55, Math.min(.55, ((c2 / 14) - .5) * 1.1));
+  }
+
+  function noteFor(r, c2) {
+    return Math.abs((r * 3 + c2) % 5);
+  }
+
+  function stepsBetween(from, to) {
+    return Math.max(Math.abs(to.r - from.r), Math.abs(to.c2 - from.c2) / 2);
+  }
+
   /* ---------- запуск и завершение ---------- */
 
   function recommendedLevel() {
@@ -1279,6 +1476,7 @@
 
     showScreen('game');
     buildPlayerCards();
+    renderBoardFx(config.boardSkin);
 
     const colors = {};
     const skins = {};
@@ -1290,6 +1488,7 @@
     App.view = new BoardView($('board'), {
       colors: colors,
       skins: skins,
+      halo: true,
       pad: 10,
       maxW: 86,
       onTile: handleTile,
@@ -1324,6 +1523,7 @@
     $('players').innerHTML = '';
     $('board').innerHTML = '';
     $('toastZone').innerHTML = '';
+    $('boardFx').innerHTML = '';
     closeResult();
     closeRules();
     closeSetup();
@@ -1344,6 +1544,9 @@
         updateResultStats(App.config.statsLevel, s.winner === 0 ? 0 : null);
       }
       const humanWon = s.winners.length === 1 && isHumanSeat(s.winners[0]);
+      if (App.view && s.winners.length === 1 && isHumanSeat(s.winners[0])) {
+        App.view.celebrate();
+      }
       if (s.winners.length > 1) Sound.draw();
       else if (humanWon) Sound.win();
       else Sound.lose();
@@ -1491,15 +1694,16 @@
 
     if (s.phase === 'place') {
       if (!t || t.fish !== 1) {
-        Sound.blocked();
+        Sound.deny();
         toast('Для старта нужна льдина с одной рыбой', 'bad');
         return;
       }
       if (Engine.penguinAt(s, r, c2)) return;
       if (Engine.placePenguin(s, r, c2)) {
-        Sound.place();
+        Sound.place(panFor(r, c2));
         const pen = s.penguins[s.penguins.length - 1];
         App.view.addPenguin(pen, true);
+        App.view.snowPuff(key, true);
         updatePanels(true);
         App.view.clearMarks();
         if (s.phase === 'move') {
@@ -1534,7 +1738,7 @@
         selectPenguin(occupant.id);
         return;
       }
-      Sound.blocked();
+      Sound.deny();
       setHint('Туда не доплыть: путь закрыт', 'выберите другую льдину');
       return;
     }
@@ -1559,11 +1763,11 @@
     if (!pen || pen.player !== s.turn) return;
     const moves = Engine.movesForPenguin(s, id);
     if (!moves.length) {
-      Sound.blocked();
+      Sound.deny();
       toast('Этот пингвин застрял — скоро заберёт свою льдину', 'bad');
       return;
     }
-    Sound.tap();
+    Sound.select(panFor(pen.r, pen.c2));
     App.selectedId = id;
     refreshInteractions();
   }
@@ -1577,16 +1781,23 @@
     App.selectedId = null;
     App.locked = true;
     App.view.clearMarks();
-    Sound.slide();
+    Sound.move(stepsBetween(ev.from, ev.to), panFor(ev.from.r, ev.from.c2));
 
     const movedEl = App.view.pens.get(ev.penguinId);
     App.view.movePenguin(ev.penguinId, ev.from, ev.to);
     if (movedEl) movedEl.classList.add('moving');
 
     const fromKey = Engine.key(ev.from.r, ev.from.c2);
+    const toKey = Engine.key(ev.to.r, ev.to.c2);
+    App.view.trail(fromKey, toKey);
+    App.view.snowPuff(fromKey);
+    App.view.landPuff(toKey);
     App.view.sinkTile(fromKey);
     App.view.floatGain(fromKey, ev.fish);
-    setTimeout(function () { Sound.collect(ev.fish); }, 170);
+    setTimeout(function () {
+      Sound.collect(ev.fish, panFor(ev.from.r, ev.from.c2), noteFor(ev.from.r, ev.from.c2));
+      App.view.collectBurst(fromKey, ev.fish);
+    }, 170);
 
     updatePanels(true);
     handleEliminated(ev, move);
@@ -1624,7 +1835,7 @@
         }
       });
     });
-    Sound.elimination();
+    Sound.elimination(ev.from ? panFor(ev.from.r, ev.from.c2) : 0);
 
     let total = 0;
     ev.eliminated.forEach(function (group) {
@@ -1681,9 +1892,10 @@
         const cell = AI.choosePlacement(s, levelId);
         App.thinking = false;
         if (cell && Engine.placePenguin(s, cell.r, cell.c2)) {
-          Sound.place();
+          Sound.place(panFor(cell.r, cell.c2));
           const pen = s.penguins[s.penguins.length - 1];
           App.view.addPenguin(pen, true);
+          App.view.snowPuff(Engine.key(cell.r, cell.c2), true);
         }
         updatePanels(true);
         later(function () { proceedTurn(s, 500); }, 320);
@@ -1708,10 +1920,17 @@
 
       App.view.movePenguin(ev.penguinId, ev.from, ev.to);
       const fromKey = Engine.key(ev.from.r, ev.from.c2);
+      const toKey = Engine.key(ev.to.r, ev.to.c2);
+      App.view.trail(fromKey, toKey);
+      App.view.snowPuff(fromKey);
+      App.view.landPuff(toKey);
       App.view.sinkTile(fromKey);
       App.view.floatGain(fromKey, ev.fish);
-      Sound.slide();
-      setTimeout(function () { Sound.collect(ev.fish); }, 180);
+      Sound.move(stepsBetween(ev.from, ev.to), panFor(ev.from.r, ev.from.c2));
+      setTimeout(function () {
+        Sound.collect(ev.fish, panFor(ev.from.r, ev.from.c2), noteFor(ev.from.r, ev.from.c2));
+        App.view.collectBurst(fromKey, ev.fish);
+      }, 180);
       updatePanels(true);
       handleEliminated(ev);
       App.locked = true;
@@ -1849,9 +2068,8 @@
     });
 
     $('soundBtn').addEventListener('click', function () {
-      Sound.enabled = !Sound.enabled;
+      Sound.setEnabled(!Sound.enabled);
       updateSoundButton();
-      if (Sound.enabled) Sound.tap();
     });
 
     $('againBtn').addEventListener('click', function () {
@@ -1874,6 +2092,10 @@
         closeSetup();
       }
     });
+
+    document.addEventListener('pointerdown', function () {
+      if (Sound.enabled) Sound.wake();
+    }, { once: true });
 
     window.addEventListener('resize', function () {
       if (App.screen === 'game' && App.view) App.view.layout();

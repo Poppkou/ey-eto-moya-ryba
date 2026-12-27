@@ -256,6 +256,7 @@
       this.view = new GameUI.BoardView($('tutBoard'), {
         colors: COLORS,
         skins: { 0: 'classic', 1: 'explorer' },
+        halo: false,
         pad: 10,
         maxW: 76,
         onTile: function (r, c2) { Tutorial.onTile(r, c2); },
